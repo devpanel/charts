@@ -22,6 +22,27 @@ spec:
   {{- end }}
 {{ end }}
 
+{{ if eq .type "nfs-subdir" }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: "{{ include "basic-hpa.fullname" $ }}-{{ .name }}"
+  labels:
+    {{- include "basic-hpa.labels" $ | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: {{ .capacity }}
+  storageClassName: {{ .type }}
+  {{- if .dataSource }}
+  dataSource:
+    {{- toYaml .dataSource | nindent 4 }}
+  {{- end }}
+{{ end }}
+
 {{ if eq .type "aws-efs" }}
 # Static provisioning
 ---
