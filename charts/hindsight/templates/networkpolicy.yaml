@@ -1,0 +1,30 @@
+{{- if .Values.postgresql.enabled }}
+{{- /* Only this release's API pods (and worker pods, when on) may open the database. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "hindsight.fullname" . }}-postgresql
+  labels:
+    {{- include "hindsight.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "hindsight.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: postgresql
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "hindsight.api.selectorLabels" . | nindent 10 }}
+    {{- if .Values.worker.enabled }}
+    - podSelector:
+        matchLabels:
+          {{- include "hindsight.worker.selectorLabels" . | nindent 10 }}
+    {{- end }}
+    ports:
+    - protocol: TCP
+      port: {{ .Values.postgresql.service.port }}
+{{- end }}
