@@ -1,0 +1,2 @@
+{{- /* Renders nothing; fails the render early and clearly when the Secret name is missing. */}}
+{{- $_ := include "hindsight.secretName" . }}
