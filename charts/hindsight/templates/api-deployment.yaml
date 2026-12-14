@@ -56,13 +56,7 @@ spec:
           containerPort: {{ .Values.api.service.targetPort }}
           protocol: TCP
         env:
-        {{- /* POSTGRES_PASSWORD must be defined before DATABASE_URL for $(VAR) interpolation */}}
-        - name: POSTGRES_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: {{ include "hindsight.secretName" . }}
-              key: POSTGRES_PASSWORD
-        {{- /* The token check is always on; the keys come from the Secret, never from values */}}
+        {{- /* The token check is always on; the keys and the database URL come from the Secret, never from values */}}
         - name: HINDSIGHT_API_TENANT_EXTENSION
           value: "hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension"
         - name: HINDSIGHT_API_TENANT_API_KEY
@@ -76,7 +70,10 @@ spec:
               name: {{ include "hindsight.secretName" . }}
               key: HINDSIGHT_API_LLM_API_KEY
         - name: HINDSIGHT_API_DATABASE_URL
-          value: {{ include "hindsight.databaseUrl" . | quote }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "hindsight.secretName" . }}
+              key: HINDSIGHT_API_DATABASE_URL
         {{- /* Disable internal worker when dedicated workers are enabled */}}
         {{- if .Values.worker.enabled }}
         - name: HINDSIGHT_API_WORKER_ENABLED
@@ -86,7 +83,7 @@ spec:
         - name: HINDSIGHT_API_PORT
           value: {{ .Values.api.service.targetPort | quote }}
         {{- range $key, $value := .Values.api.env }}
-        {{- if not (has $key (list "HINDSIGHT_API_TENANT_EXTENSION" "HINDSIGHT_API_TENANT_API_KEY" "HINDSIGHT_API_LLM_API_KEY" "POSTGRES_PASSWORD")) }}
+        {{- if not (has $key (list "HINDSIGHT_API_TENANT_EXTENSION" "HINDSIGHT_API_TENANT_API_KEY" "HINDSIGHT_API_LLM_API_KEY" "HINDSIGHT_API_DATABASE_URL")) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}

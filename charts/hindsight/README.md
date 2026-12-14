@@ -6,28 +6,21 @@ Helm chart for deploying Hindsight - a temporal-semantic-entity memory system fo
 
 - Kubernetes 1.19+
 - Helm 3.0+
-- PostgreSQL database (external or bundled)
+- A PostgreSQL database with the extension `vector` already created in it, and a user that can create `pg_trgm` and
+  `btree_gin`. The chart runs none: its URL comes from the Secret
+  (see Database below)
 
 ## Quick Start
 
 ```bash
-# Update dependencies first
-helm dependency update ./helm/hindsight
+# The Secret holds the keys and the database URL; the chart creates none and runs no database
+kubectl create secret generic hindsight-secrets -n hindsight \
+  --from-literal=HINDSIGHT_API_LLM_API_KEY="sk-your-openai-key" \
+  --from-literal=HINDSIGHT_API_TENANT_API_KEY="<random token>" \
+  --from-literal=HINDSIGHT_CP_ACCESS_KEY="<random key>" \
+  --from-literal=HINDSIGHT_API_DATABASE_URL="postgresql://user:pass@my-postgres.example.com:5432/hindsight?sslmode=require"
 
-# Install (PostgreSQL included by default)
-export OPENAI_API_KEY="sk-your-openai-key"
-helm upgrade hindsight --install ./helm/hindsight -n hindsight --create-namespace \
-  --set api.secrets.HINDSIGHT_API_LLM_API_KEY="$OPENAI_API_KEY"
-```
-
-To use an external database instead:
-
-```bash
-helm install hindsight ./helm/hindsight -n hindsight --create-namespace \
-  --set api.secrets.HINDSIGHT_API_LLM_API_KEY="sk-your-openai-key" \
-  --set postgresql.enabled=false \
-  --set postgresql.external.host=my-postgres.example.com \
-  --set postgresql.external.password=mypassword
+helm install hindsight ./charts/hindsight -n hindsight --set existingSecret=hindsight-secrets
 ```
 
 ## Installation
@@ -44,14 +37,10 @@ helm repo update
 Create a `values-override.yaml`:
 
 ```yaml
+existingSecret: hindsight-secrets
 api:
-  secrets:
-    HINDSIGHT_API_LLM_API_KEY: "sk-your-openai-key"
-
-postgresql:
-  external:
-    host: "my-postgres.example.com"
-    password: "mypassword"
+  env:
+    HINDSIGHT_API_LLM_PROVIDER: "openai"
 ```
 
 Then install:
@@ -81,14 +70,10 @@ helm install hindsight ./helm/hindsight -n hindsight --create-namespace -f value
 | `controlPlane.image.repository` | Control plane image repository | `images.hindsight.ai/hindsight-control-plane` |
 | `controlPlane.image.tag` | Control plane image tag (defaults to `version`) | - |
 | `controlPlane.service.port` | Control plane service port | `3000` |
-| `postgresql.enabled` | Deploy PostgreSQL as subchart | `true` |
-| `postgresql.external.host` | External PostgreSQL host | `postgresql` |
-| `postgresql.external.port` | External PostgreSQL port | `5432` |
-| `postgresql.external.database` | Database name | `hindsight` |
-| `postgresql.external.username` | Database username | `hindsight` |
+| `existingSecret` | Name of the Secret that holds the keys and `HINDSIGHT_API_DATABASE_URL`; required, the chart creates no Secret | - |
 | `ingress.enabled` | Enable ingress | `false` |
 | `gatewayApi.enabled` | Create a Gateway API `HTTPRoute` (needs `gatewayApi.parentRefs`) | `false` |
-| `revisionHistoryLimit` | Old revisions kept per Deployment/StatefulSet; each component (`api`, `controlPlane`, `worker`, `tei.embedding`, `tei.reranker`, `postgresql`) can override it with its own `revisionHistoryLimit` | unset (Kubernetes default `10`) |
+| `revisionHistoryLimit` | Old revisions kept per Deployment/StatefulSet; each component (`api`, `controlPlane`, `worker`, `tei.embedding`, `tei.reranker`) can override it with its own `revisionHistoryLimit` | unset (Kubernetes default `10`) |
 | `autoscaling.enabled` | Enable HPA | `false` |
 | `metrics.serviceMonitor.enabled` | Create ServiceMonitors for api/worker (needs Prometheus operator) | `false` |
 | `metrics.serviceMonitor.labels` | Labels for Prometheus operator selection, e.g. `release: kube-prometheus-stack` | `{}` |
@@ -112,20 +97,14 @@ controlPlane:
   secrets: {}
 ```
 
-### External Database
+### Database
 
-To connect to an external PostgreSQL database:
-
-```yaml
-postgresql:
-  enabled: false
-  external:
-    host: "my-postgres.example.com"
-    port: 5432
-    database: "hindsight"
-    username: "hindsight"
-    password: "your-password"
-```
+This chart runs no PostgreSQL. The API and the worker read `HINDSIGHT_API_DATABASE_URL` from the Secret named by
+`existingSecret`, a full libpq URL such as `postgresql://user:pass@host:5432/db?sslmode=require`. There is no values
+entry for it, so the URL cannot end up in the manifests or in `helm get values`. Hindsight runs `CREATE EXTENSION IF NOT EXISTS`
+for `vector`, `pg_trgm` and `btree_gin` at start. On stock PostgreSQL `vector` needs a superuser, so create it in
+the database beforehand (DevPanel's playbook does, with the cluster's root login); the other two are trusted and the
+database owner can create them.
 
 ### Sidecars and Init Containers
 
@@ -141,12 +120,9 @@ api:
         - my-project:us-west1:my-instance
       securityContext:
         runAsNonRoot: true
-
-postgresql:
-  enabled: false
-  external:
-    host: "127.0.0.1"
 ```
+
+The database URL in the Secret then names `127.0.0.1:5432`.
 
 ### Ingress
 

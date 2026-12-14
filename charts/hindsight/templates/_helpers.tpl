@@ -108,19 +108,6 @@ Create the name of the service account to use
 {{- end }}
 
 {{/*
-Generate database URL
-*/}}
-{{- define "hindsight.databaseUrl" -}}
-{{- if .Values.databaseUrl }}
-{{- .Values.databaseUrl }}
-{{- else if .Values.postgresql.enabled }}
-{{- printf "postgresql://%s:$(POSTGRES_PASSWORD)@%s-postgresql:%d/%s" .Values.postgresql.auth.username (include "hindsight.fullname" .) (.Values.postgresql.service.port | int) .Values.postgresql.auth.database }}
-{{- else }}
-{{- printf "postgresql://%s:$(POSTGRES_PASSWORD)@%s:%d/%s" .Values.postgresql.external.username .Values.postgresql.external.host (.Values.postgresql.external.port | int) .Values.postgresql.external.database }}
-{{- end }}
-{{- end }}
-
-{{/*
 API URL for control plane
 */}}
 {{- define "hindsight.apiUrl" -}}
