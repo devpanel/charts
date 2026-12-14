@@ -66,9 +66,9 @@ spec:
         {{- /* Inherit LLM config from api.env, then apply worker-specific env.
                Merge (worker.env wins) so a key set in both does not emit a
                duplicate env entry, which server-side apply rejects. */}}
-        {{- /* The database URL comes only from the Secret (above), so neither env map may set it. */}}
+        {{- /* No database setting from either env map (URL, read or migration URL, connect hook, schema): the URL comes from the Secret only. */}}
         {{- range $key, $value := merge (deepCopy (.Values.worker.env | default dict)) (.Values.api.env | default dict) }}
-        {{- if not (has $key (list "HINDSIGHT_API_DATABASE_URL")) }}
+        {{- if not (contains "DATABASE" $key) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
