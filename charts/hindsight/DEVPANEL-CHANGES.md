@@ -36,14 +36,15 @@ The chart also runs no database of its own any more: each app uses the cluster's
   - Always sets `HINDSIGHT_API_TENANT_EXTENSION` to the ApiKeyTenantExtension, so every call needs
     `Authorization: Bearer <token>`. `api.env` cannot override the locked names.
   - Gets `HINDSIGHT_API_TENANT_API_KEY`, `HINDSIGHT_API_LLM_API_KEY` and `HINDSIGHT_API_DATABASE_URL` from the
-    Secret (`secretKeyRef`), and `api.env` cannot override any of them. No `POSTGRES_PASSWORD` variable any more.
+    Secret (`secretKeyRef`), and `api.env` cannot override any of them nor set any key containing `DATABASE` (read or
+    migration URL, connect hook, schema). No `POSTGRES_PASSWORD` variable any more.
   - The `checksum/secret` annotation is gone (no chart-managed Secret). A changed Secret needs a new pod template;
     the playbook adds the annotation `devpanel.com/secret-hash` to the values under `podAnnotations` (see below).
 - `templates/controlplane-deployment.yaml`: no `envFrom`. Gets only `HINDSIGHT_CP_ACCESS_KEY` (turns the UI
   login on) and `HINDSIGHT_CP_DATAPLANE_API_KEY` (the API token, so the UI can call the API). It gets neither the
   LLM key nor the database URL. Same `checksum/secret` removal.
 - `templates/worker-statefulset.yaml`: same treatment as the API (no `envFrom`, single keys: LLM key and database
-  URL; neither `worker.env` nor `api.env` can set the URL). The worker stays off by default.
+  URL; neither `worker.env` nor `api.env` can set any key containing `DATABASE`). The worker stays off by default.
 - `templates/postgresql-statefulset.yaml`, `templates/postgresql-service.yaml`: deleted. PostgreSQL is removed from
   the chart; the cluster's PostgreSQL is used.
 - `templates/networkpolicy.yaml`: deleted. Its only rule fenced the bundled PostgreSQL pods; with no such pods there

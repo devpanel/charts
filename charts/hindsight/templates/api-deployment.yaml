@@ -83,7 +83,8 @@ spec:
         - name: HINDSIGHT_API_PORT
           value: {{ .Values.api.service.targetPort | quote }}
         {{- range $key, $value := .Values.api.env }}
-        {{- if not (has $key (list "HINDSIGHT_API_TENANT_EXTENSION" "HINDSIGHT_API_TENANT_API_KEY" "HINDSIGHT_API_LLM_API_KEY" "HINDSIGHT_API_DATABASE_URL")) }}
+        {{- /* No database setting from values (URL, read or migration URL, connect hook, schema): the URL comes from the Secret only */}}
+        {{- if and (not (has $key (list "HINDSIGHT_API_TENANT_EXTENSION" "HINDSIGHT_API_TENANT_API_KEY" "HINDSIGHT_API_LLM_API_KEY"))) (not (contains "DATABASE" $key)) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
