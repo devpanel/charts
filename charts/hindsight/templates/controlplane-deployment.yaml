@@ -1,0 +1,87 @@
+{{- if .Values.controlPlane.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hindsight.fullname" . }}-control-plane
+  labels:
+    {{- include "hindsight.controlPlane.labels" . | nindent 4 }}
+spec:
+  {{- with include "hindsight.revisionHistoryLimit" (dict "local" .Values.controlPlane.revisionHistoryLimit "root" .) }}
+  {{ . }}
+  {{- end }}
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.controlPlane.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "hindsight.controlPlane.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "hindsight.controlPlane.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "hindsight.serviceAccountName" . }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.controlPlane.extraInitContainers }}
+      initContainers:
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+      containers:
+      - name: control-plane
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 10 }}
+        image: "{{ .Values.controlPlane.image.repository }}:{{ .Values.controlPlane.image.tag | default .Values.version | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.controlPlane.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.controlPlane.service.targetPort }}
+          protocol: TCP
+        env:
+        - name: HINDSIGHT_CP_DATAPLANE_API_URL
+          value: {{ include "hindsight.apiUrl" . | quote }}
+        {{- /* The UI gets only its access key and the API token; not the LLM key or the database password */}}
+        - name: HINDSIGHT_CP_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "hindsight.secretName" . }}
+              key: HINDSIGHT_CP_ACCESS_KEY
+        - name: HINDSIGHT_CP_DATAPLANE_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "hindsight.secretName" . }}
+              key: HINDSIGHT_API_TENANT_API_KEY
+        {{- range $key, $value := .Values.controlPlane.env }}
+        {{- if not (has $key (list "HINDSIGHT_CP_ACCESS_KEY" "HINDSIGHT_CP_DATAPLANE_API_KEY")) }}
+        - name: {{ $key }}
+          value: {{ $value | quote }}
+        {{- end }}
+        {{- end }}
+        livenessProbe:
+          {{- toYaml .Values.controlPlane.livenessProbe | nindent 10 }}
+        readinessProbe:
+          {{- toYaml .Values.controlPlane.readinessProbe | nindent 10 }}
+        resources:
+          {{- toYaml .Values.controlPlane.resources | nindent 10 }}
+      {{- with .Values.controlPlane.extraContainers }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (.Values.controlPlane.affinity | default .Values.affinity) }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
