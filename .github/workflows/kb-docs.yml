@@ -1,0 +1,13 @@
+# Keeps this repo's pages in the DevPanel internal knowledge base current.
+# All the logic lives in devpanel/.github; this file only calls it.
+name: Knowledge base
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  docs:
+    uses: devpanel/.github/.github/workflows/kb-docs-trigger.yml@main
+    secrets:
+      KB_TRIGGER_TOKEN: ${{ secrets.KB_TRIGGER_TOKEN }}
