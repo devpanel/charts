@@ -1,0 +1,6 @@
+dependencies:
+- name: common
+  repository: oci://ghcr.io/bjw-s-labs/helm
+  version: 5.4.0
+digest: sha256:d1de35930a4945dfeff0654c835526c433e26c47c87d5d2249fb4b811158071a
+generated: "2026-12-09T10:55:24.483737015Z"
